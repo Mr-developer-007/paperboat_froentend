@@ -20,6 +20,13 @@ export default function RootLayout({ children }) {
           content="ca-pub-9833386933724685"
         />
       </head>
+       <Script
+          id="google-adsense"
+          async
+          strategy="afterInteractive"
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9833386933724685"
+          crossOrigin="anonymous"
+        />
       <body
       
       >
@@ -29,13 +36,7 @@ export default function RootLayout({ children }) {
 
 
 
-        <Script
-          id="google-adsense"
-          async
-          strategy="afterInteractive"
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9833386933724685"
-          crossOrigin="anonymous"
-        />
+       
       </body>
     </html>
   );
