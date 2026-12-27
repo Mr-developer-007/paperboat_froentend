@@ -49,6 +49,7 @@ const PaperCard = ({paper}) => {
                   right-4
                   bg-white
                   shadow-md
+                  text-black
                   rounded-full
                   px-3
                   py-1.5
@@ -59,7 +60,7 @@ const PaperCard = ({paper}) => {
                   font-semibold
                 "
               >
-                <Eye size={14} className="text-blue-600" />
+                <Eye size={14} className="text-blue-600 " />
                 {paper.view || 0}
               </div>
             </div>

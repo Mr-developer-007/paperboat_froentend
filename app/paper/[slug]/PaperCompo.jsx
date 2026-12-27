@@ -173,9 +173,9 @@ const PaperCompo = ({ slug }) => {
               key={index} 
               className="relative overflow-hidden rounded-xl bg-white shadow-sm border border-gray-200"
             >
-              <div className="absolute hidden   top-4 left-4 z-10 md:flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md">
+              <div className="absolute hidden   bottom-4 right-4 z-10 md:flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md">
                 <FileText className="h-3 w-3" />
-                Page {index + 1}
+               {index + 1}
               </div>
               
               <img

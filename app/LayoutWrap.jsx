@@ -13,9 +13,10 @@ const LayoutWrap = ({children}) => {
   const pathname = usePathname()
 
   const hideElement=  pathname.includes("/admin") || pathname.includes("/editor") ||  pathname.includes("/login")
-  return (
-  <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+  return ( <>
+  {/* // <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange> */}
     {/* <ThemeToggle /> */}
+   
 <ToastContainer
 position="top-center"
 autoClose={2000}
@@ -39,8 +40,9 @@ transition={Slide}
 <Footer />
 }
 </Provider>
-  
-  </ThemeProvider>
+  {/* // </ThemeProvider> */}
+
+  </>
   )
 }
 
