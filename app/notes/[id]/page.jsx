@@ -13,7 +13,6 @@ import {
   Image as ImageIcon,
   Loader2,
   Share2,
-  Download,
   ChevronLeft,
   ChevronRight,
   X,
@@ -32,9 +31,7 @@ const Page = () => {
     try {
       setLoading(true);
 
-      const response = await axios.get(
-        `${base_url}/get/notes/${id}`
-      );
+      const response = await axios.get(`${base_url}/get/notes/${id}`);
 
       if (response.data?.success) {
         setNote(response.data.notes);
@@ -64,45 +61,72 @@ const Page = () => {
   // Share note
   const handleShare = async () => {
     try {
-      await navigator.share({
-        title: note.title,
-        url: window.location.href,
-      });
-    } catch (error) {
-      if (error.name !== "AbortError") {
+      if (navigator.share) {
+        await navigator.share({
+          title: note.title,
+          url: window.location.href,
+        });
+      } else {
         await navigator.clipboard.writeText(window.location.href);
         alert("Link copied successfully");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          alert("Link copied successfully");
+        } catch {
+          console.error("Unable to copy link");
+        }
       }
     }
   };
 
-  // Download image
-  const downloadImage = async (url, index) => {
-    try {
-      const response = await fetch(url);
-      const blob = await response.blob();
-
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = blobUrl;
-      link.download = `note-image-${index + 1}.webp`;
-
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      window.open(url, "_blank");
-    }
+  // Navigate images
+  const goToPrevious = () => {
+    setSelectedImage((prev) => Math.max(0, prev - 1));
   };
 
+  const goToNext = () => {
+    setSelectedImage((prev) =>
+      Math.min(note.imgs.length - 1, prev + 1)
+    );
+  };
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (selectedImage === null || !note?.imgs?.length) return;
+
+      if (event.key === "ArrowLeft") {
+        setSelectedImage((prev) => Math.max(0, prev - 1));
+      }
+
+      if (event.key === "ArrowRight") {
+        setSelectedImage((prev) =>
+          Math.min(note.imgs.length - 1, prev + 1)
+        );
+      }
+
+      if (event.key === "Escape") {
+        setSelectedImage(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedImage, note]);
+
+  // Loading
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="text-center">
-          <Loader2 className="mx-auto animate-spin text-blue-700" size={38} />
+          <Loader2
+            className="mx-auto animate-spin text-blue-700"
+            size={38}
+          />
           <p className="mt-3 text-sm text-slate-500">
             Loading notes...
           </p>
@@ -111,6 +135,7 @@ const Page = () => {
     );
   }
 
+  // Not found
   if (!note) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
@@ -139,7 +164,7 @@ const Page = () => {
 
       {/* HEADER */}
 
-      <header className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 md:px-8">
 
           <Link
@@ -186,8 +211,9 @@ const Page = () => {
               {note.user?.image ? (
                 <img
                   src={note.user.image}
-                  alt={note.user.name}
+                  alt={note.user.name || "Author"}
                   className="h-10 w-10 rounded-full border object-cover"
+                  draggable={false}
                 />
               ) : (
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700">
@@ -197,7 +223,15 @@ const Page = () => {
 
               <div>
                 <p className="text-xs text-slate-400">Published by</p>
-                <Link href={`/writer/${note.user?.username}`} className="text-sm font-bold text-slate-800">
+
+                <Link
+                  href={
+                    note.user?.username
+                      ? `/writer/${note.user.username}`
+                      : "/notes"
+                  }
+                  className="text-sm font-bold text-slate-800 hover:text-blue-700"
+                >
                   {note.user?.name || "Anonymous"}
                 </Link>
               </div>
@@ -220,26 +254,24 @@ const Page = () => {
             </div>
 
           </div>
-
         </div>
 
         {/* THUMBNAIL */}
 
         {note.thumbnail && (
           <div className="mb-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
             <img
               src={note.thumbnail}
               alt={note.title}
               className="max-h-[520px] w-full object-contain"
+              draggable={false}
             />
-
           </div>
         )}
 
-        {/* NOTE CONTENT */}
+        {/* NOTE CONTENT HEADING */}
 
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex items-center justify-between gap-3">
 
           <div>
             <h2 className="text-xl font-extrabold text-slate-900 md:text-2xl">
@@ -251,7 +283,7 @@ const Page = () => {
             </p>
           </div>
 
-          <span className="rounded-xl bg-blue-100 px-3 py-2 text-xs font-bold text-blue-700">
+          <span className="shrink-0 rounded-xl bg-blue-100 px-3 py-2 text-xs font-bold text-blue-700">
             {note.imgs?.length || 0} Pages
           </span>
 
@@ -275,6 +307,7 @@ const Page = () => {
                 <div className="flex items-center justify-between border-b bg-slate-50 px-4 py-3">
 
                   <div className="flex items-center gap-2">
+
                     <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-xs font-bold text-white">
                       {index + 1}
                     </span>
@@ -288,28 +321,58 @@ const Page = () => {
                         Study Material
                       </p>
                     </div>
+
                   </div>
 
-                  <button
-                    onClick={() => downloadImage(image, index)}
-                    className="flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-300 hover:text-blue-700"
-                  >
-                    <Download size={15} />
-                    Download
-                  </button>
+                  <span className="rounded-lg bg-blue-100 px-3 py-2 text-xs font-bold text-blue-700">
+                    {index + 1} / {note.imgs.length}
+                  </span>
 
                 </div>
 
-                {/* IMAGE */}
+                {/* IMAGE WITH VISIBLE ARROWS */}
 
-                <div className="cursor-zoom-in bg-slate-100 p-2 sm:p-4">
+                <div className="relative bg-slate-100 p-2 sm:p-4">
+
+                  {/* PREVIOUS BUTTON */}
+
+                  <button
+                    onClick={() =>
+                      setSelectedImage(Math.max(0, index - 1))
+                    }
+                    disabled={index === 0}
+                    aria-label="Previous page"
+                    className="absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-slate-900/80 text-white shadow-lg transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-30 sm:left-6"
+                  >
+                    <ChevronLeft size={25} />
+                  </button>
+
+                  {/* IMAGE */}
+
                   <img
                     src={image}
                     alt={`${note.title} - Page ${index + 1}`}
                     loading="lazy"
                     onClick={() => setSelectedImage(index)}
-                    className="mx-auto h-auto max-h-none w-full rounded-lg object-contain"
+                    className="mx-auto h-auto w-full cursor-zoom-in rounded-lg object-contain"
+                    draggable={false}
                   />
+
+                  {/* NEXT BUTTON */}
+
+                  <button
+                    onClick={() =>
+                      setSelectedImage(
+                        Math.min(note.imgs.length - 1, index + 1)
+                      )
+                    }
+                    disabled={index === note.imgs.length - 1}
+                    aria-label="Next page"
+                    className="absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/50 bg-slate-900/80 text-white shadow-lg transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-30 sm:right-6"
+                  >
+                    <ChevronRight size={25} />
+                  </button>
+
                 </div>
 
               </div>
@@ -322,6 +385,7 @@ const Page = () => {
 
           <div className="rounded-2xl border border-dashed bg-white py-16 text-center">
             <ImageIcon size={40} className="mx-auto text-slate-300" />
+
             <p className="mt-3 font-semibold text-slate-600">
               No note images available
             </p>
@@ -359,51 +423,67 @@ const Page = () => {
 
       {selectedImage !== null && (
 
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-3">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-3"
+          onClick={() => setSelectedImage(null)}
+        >
+
+          {/* CLOSE BUTTON */}
 
           <button
             onClick={() => setSelectedImage(null)}
-            className="absolute right-5 top-5 z-20 rounded-full bg-white/10 p-3 text-white hover:bg-white/20"
+            aria-label="Close image"
+            className="absolute right-5 top-5 z-20 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/20"
           >
             <X size={24} />
           </button>
 
+          {/* PREVIOUS */}
+
           <button
-            onClick={() =>
-              setSelectedImage((prev) =>
-                Math.max(0, prev - 1)
-              )
-            }
+            onClick={(event) => {
+              event.stopPropagation();
+              goToPrevious();
+            }}
             disabled={selectedImage === 0}
-            className="absolute left-2 z-20 rounded-full bg-white/10 p-3 text-white hover:bg-white/20 disabled:opacity-30 sm:left-6"
+            aria-label="Previous image"
+            className="absolute left-2 z-20 rounded-full bg-white/15 p-3 text-white transition hover:bg-blue-700 disabled:opacity-30 sm:left-6"
           >
-            <ChevronLeft size={26} />
+            <ChevronLeft size={28} />
           </button>
 
-          <div className="flex h-full w-full flex-col items-center justify-center">
+          {/* IMAGE */}
+
+          <div
+            className="flex h-full w-full flex-col items-center justify-center"
+            onClick={(event) => event.stopPropagation()}
+          >
 
             <img
               src={note.imgs[selectedImage]}
               alt={`Page ${selectedImage + 1}`}
-              className="max-h-[85vh] max-w-full object-contain"
+              draggable={false}
+              className="max-h-[85vh] max-w-full select-none object-contain"
             />
 
-            <p className="mt-4 text-sm font-semibold text-white">
+            <p className="mt-4 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white">
               Page {selectedImage + 1} / {note.imgs.length}
             </p>
 
           </div>
 
+          {/* NEXT */}
+
           <button
-            onClick={() =>
-              setSelectedImage((prev) =>
-                Math.min(note.imgs.length - 1, prev + 1)
-              )
-            }
+            onClick={(event) => {
+              event.stopPropagation();
+              goToNext();
+            }}
             disabled={selectedImage === note.imgs.length - 1}
-            className="absolute right-2 z-20 rounded-full bg-white/10 p-3 text-white hover:bg-white/20 disabled:opacity-30 sm:right-6"
+            aria-label="Next image"
+            className="absolute right-2 z-20 rounded-full bg-white/15 p-3 text-white transition hover:bg-blue-700 disabled:opacity-30 sm:right-6"
           >
-            <ChevronRight size={26} />
+            <ChevronRight size={28} />
           </button>
 
         </div>
