@@ -1,7 +1,8 @@
+
 "use client";
 
-import axios from "axios";
 import React, { useEffect, useState } from "react";
+import axios from "axios";
 import { toast } from "react-toastify";
 import { AdminUrl } from "../compo/admin-utils";
 
@@ -14,17 +15,17 @@ import {
   Pencil,
   Trash2,
   Eye,
-  ExternalLink,
   X,
   Save,
   Loader2,
   User,
   CalendarDays,
-  FileDown,
   RefreshCw,
   Users,
   BookOpen,
   AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 axios.defaults.withCredentials = true;
@@ -33,18 +34,31 @@ const initialForm = {
   title: "",
   user: "",
   thumbnail: null,
-  pdffile: null,
+  images: [],
 };
 
 const Page = () => {
   const [noteData, setNoteData] = useState(initialForm);
+
   const [notes, setNotes] = useState([]);
   const [usersList, setUsersList] = useState([]);
 
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
 
+  // SEARCH AND PAGINATION
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const limit = 10;
+
+  const [pagination, setPagination] = useState({
+    totalNotes: 0,
+    currentPage: 1,
+    totalPages: 0,
+    limit: 10,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
 
   const [editingNote, setEditingNote] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -52,13 +66,15 @@ const Page = () => {
   const [deleteId, setDeleteId] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // =========================================================
+  // ==========================================
   // FETCH USERS
-  // =========================================================
+  // ==========================================
 
   const fetchUser = async () => {
     try {
-      const response = await axios.get(`${AdminUrl}/notes/users/get`);
+      const response = await axios.get(
+        `${AdminUrl}/notes/users/get`
+      );
 
       if (response.data?.success) {
         setUsersList(response.data.users || []);
@@ -69,18 +85,38 @@ const Page = () => {
     }
   };
 
-  // =========================================================
-  // FETCH NOTES
-  // =========================================================
+  // ==========================================
+  // FETCH NOTES WITH SEARCH AND PAGINATION
+  // ==========================================
 
-  const fetchNotes = async () => {
+  const fetchNotes = async (currentPage = page, searchValue = search) => {
     try {
       setFetching(true);
 
-      const response = await axios.get(`${AdminUrl}/notes/get`);
+      const response = await axios.get(
+        `${AdminUrl}/notes/get`,
+        {
+          params: {
+            page: currentPage,
+            limit,
+            search: searchValue.trim(),
+          },
+        }
+      );
 
       if (response.data?.success) {
         setNotes(response.data.notes || []);
+
+        setPagination(
+          response.data.pagination || {
+            totalNotes: 0,
+            currentPage: currentPage,
+            totalPages: 0,
+            limit,
+            hasNextPage: false,
+            hasPrevPage: false,
+          }
+        );
       }
     } catch (error) {
       console.error(error);
@@ -90,23 +126,69 @@ const Page = () => {
     }
   };
 
+  // ==========================================
+  // INITIAL USERS FETCH
+  // ==========================================
+
   useEffect(() => {
     fetchUser();
-    fetchNotes();
   }, []);
 
-  // =========================================================
+  // ==========================================
+  // NOTES FETCH WITH DEBOUNCE
+  // ==========================================
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchNotes(page, search);
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [page, search]);
+
+  // ==========================================
+  // SEARCH
+  // ==========================================
+
+  const handleSearch = (value) => {
+    setSearch(value);
+    setPage(1);
+  };
+
+  // ==========================================
+  // PAGINATION
+  // ==========================================
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > pagination.totalPages) {
+      return;
+    }
+
+    setPage(newPage);
+  };
+
+  // ==========================================
+  // MANUAL REFRESH
+  // ==========================================
+
+  const handleRefresh = () => {
+    fetchNotes(page, search);
+  };
+
+  // ==========================================
   // FILE HANDLER
-  // =========================================================
+  // ==========================================
 
   const handleFileChange = (e, type) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
 
-    if (!file) return;
+    if (!files.length) return;
 
     if (type === "thumbnail") {
+      const file = files[0];
+
       if (!file.type.startsWith("image/")) {
-        toast.error("Please select a valid image");
+        toast.error("Please select a valid thumbnail");
         return;
       }
 
@@ -114,29 +196,37 @@ const Page = () => {
         toast.error("Thumbnail must be less than 5MB");
         return;
       }
+
+      setNoteData((prev) => ({
+        ...prev,
+        thumbnail: file,
+      }));
+
+      e.target.value = "";
+      return;
     }
 
-    if (type === "pdffile") {
-      if (file.type !== "application/pdf") {
-        toast.error("Please select a PDF file");
-        return;
-      }
+    const validImages = files.filter(
+      (file) =>
+        file.type.startsWith("image/") &&
+        file.size <= 10 * 1024 * 1024
+    );
 
-      if (file.size > 20 * 1024 * 1024) {
-        toast.error("PDF must be less than 20MB");
-        return;
-      }
+    if (validImages.length !== files.length) {
+      toast.error("Some images are invalid or exceed 10MB");
     }
 
     setNoteData((prev) => ({
       ...prev,
-      [type]: file,
+      images: [...prev.images, ...validImages],
     }));
+
+    e.target.value = "";
   };
 
-  // =========================================================
+  // ==========================================
   // CREATE NOTE
-  // =========================================================
+  // ==========================================
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -156,8 +246,8 @@ const Page = () => {
       return;
     }
 
-    if (!noteData.pdffile) {
-      toast.error("Please select PDF");
+    if (!noteData.images.length) {
+      toast.error("Please select at least one note image");
       return;
     }
 
@@ -169,7 +259,10 @@ const Page = () => {
       formData.append("title", noteData.title.trim());
       formData.append("user", noteData.user);
       formData.append("thumbnail", noteData.thumbnail);
-      formData.append("pdffile", noteData.pdffile);
+
+      noteData.images.forEach((image) => {
+        formData.append("images", image);
+      });
 
       const response = await axios.post(
         `${AdminUrl}/notes/create`,
@@ -177,13 +270,20 @@ const Page = () => {
       );
 
       if (response.data?.success) {
-        toast.success(response.data.message || "Note added successfully");
-
-        setNotes((prev) => [response.data.note, ...prev]);
+        toast.success(
+          response.data.message || "Note added successfully"
+        );
 
         setNoteData(initialForm);
+
+        // Refresh first page after creating a note
+        setPage(1);
+
+        await fetchNotes(1, search);
       } else {
-        toast.error(response.data?.message || "Failed to create note");
+        toast.error(
+          response.data?.message || "Failed to create note"
+        );
       }
     } catch (error) {
       console.error(error);
@@ -197,9 +297,9 @@ const Page = () => {
     }
   };
 
-  // =========================================================
+  // ==========================================
   // DELETE NOTE
-  // =========================================================
+  // ==========================================
 
   const handleDelete = async () => {
     if (!deleteId) return;
@@ -212,15 +312,18 @@ const Page = () => {
       );
 
       if (response.data?.success) {
-        toast.success(
-          response.data.message || "Note deleted successfully"
-        );
-
-        setNotes((prev) =>
-          prev.filter((item) => item._id !== deleteId)
-        );
+        toast.success("Note deleted successfully");
 
         setDeleteId(null);
+
+        const nextPage =
+          notes.length === 1 && page > 1
+            ? page - 1
+            : page;
+
+        setPage(nextPage);
+
+        await fetchNotes(nextPage, search);
       } else {
         toast.error(
           response.data?.message || "Failed to delete note"
@@ -238,36 +341,18 @@ const Page = () => {
     }
   };
 
-  // =========================================================
+  // ==========================================
   // EDIT
-  // =========================================================
+  // ==========================================
 
   const openEdit = (note) => {
-    setEditingNote({
-      ...note,
-      newThumbnail: null,
-      newPdf: null,
-    });
-
+    setEditingNote(note);
     setShowEditModal(true);
   };
 
-  // =========================================================
-  // FILTER
-  // =========================================================
-
-  const filteredNotes = notes.filter((note) => {
-    const value = search.toLowerCase();
-
-    return (
-      note.title?.toLowerCase().includes(value) ||
-      note.user?.name?.toLowerCase().includes(value)
-    );
-  });
-
-  // =========================================================
+  // ==========================================
   // DATE
-  // =========================================================
+  // ==========================================
 
   const formatDate = (date) => {
     if (!date) return "-";
@@ -279,19 +364,46 @@ const Page = () => {
     });
   };
 
+  // ==========================================
+  // PAGINATION NUMBERS
+  // ==========================================
+
+  const getPageNumbers = () => {
+    const total = pagination.totalPages;
+
+    if (total <= 5) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const pages = new Set([
+      1,
+      total,
+      page - 1,
+      page,
+      page + 1,
+    ]);
+
+    return [...pages]
+      .filter((p) => p >= 1 && p <= total)
+      .sort((a, b) => a - b);
+  };
+
+  // ==========================================
+  // RENDER
+  // ==========================================
+
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-6 lg:p-8">
+
       <div className="mx-auto max-w-7xl space-y-6">
 
-        {/* =====================================================
-            HEADER
-        ====================================================== */}
+        {/* HEADER */}
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
           <div className="flex items-center gap-3">
 
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#153497] text-white shadow-lg shadow-blue-900/20">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#153497] text-white shadow-lg">
               <BookOpen size={23} />
             </div>
 
@@ -309,9 +421,9 @@ const Page = () => {
 
           <button
             type="button"
-            onClick={fetchNotes}
+            onClick={handleRefresh}
             disabled={fetching}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
           >
             <RefreshCw
               size={17}
@@ -322,17 +434,14 @@ const Page = () => {
 
         </div>
 
-        {/* =====================================================
-            STAT CARDS_c0de_runner
-
-        ====================================================== */}
+        {/* STATISTICS */}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 
           <StatCard
             icon={<FileText size={20} />}
             title="Total Notes"
-            value={notes.length}
+            value={pagination.totalNotes}
           />
 
           <StatCard
@@ -343,7 +452,7 @@ const Page = () => {
 
           <StatCard
             icon={<Eye size={20} />}
-            title="Total Views"
+            title="Total Views (Current Page)"
             value={notes.reduce(
               (total, item) => total + (item.view || 0),
               0
@@ -352,13 +461,11 @@ const Page = () => {
 
         </div>
 
-        {/* =====================================================
-            CREATE NOTE
-        ====================================================== */}
+        {/* CREATE NOTE */}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
 
-          <div className="border-b border-slate-100 px-5 py-4 md:px-6">
+          <div className="border-b px-5 py-4 md:px-6">
 
             <div className="flex items-center gap-3">
 
@@ -372,7 +479,7 @@ const Page = () => {
                 </h2>
 
                 <p className="text-xs text-slate-500">
-                  Upload note thumbnail and PDF
+                  Upload thumbnail and multiple note images
                 </p>
               </div>
 
@@ -412,7 +519,7 @@ const Page = () => {
                         title: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#153497] focus:bg-white focus:ring-4 focus:ring-blue-100"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none focus:border-[#153497] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   />
 
                 </div>
@@ -442,7 +549,7 @@ const Page = () => {
                         user: e.target.value,
                       }))
                     }
-                    className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#153497] focus:bg-white focus:ring-4 focus:ring-blue-100"
+                    className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm outline-none focus:border-[#153497] focus:bg-white focus:ring-4 focus:ring-blue-100"
                   >
 
                     <option value="" disabled>
@@ -476,7 +583,7 @@ const Page = () => {
 
                   <ImageIcon
                     size={27}
-                    className="mb-2 text-slate-400 group-hover:text-[#153497]"
+                    className="mb-2 text-slate-400"
                   />
 
                   <span className="max-w-full truncate text-sm font-medium text-slate-600">
@@ -500,43 +607,110 @@ const Page = () => {
 
                 </label>
 
+                {noteData.thumbnail && (
+                  <img
+                    src={URL.createObjectURL(noteData.thumbnail)}
+                    alt="Thumbnail preview"
+                    className="mt-3 h-28 w-full rounded-xl object-cover"
+                  />
+                )}
+
               </div>
 
-              {/* PDF */}
+              {/* MULTIPLE IMAGES */}
 
               <div className="lg:col-span-2">
 
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  PDF Document
+                  Note Images
                 </label>
 
-                <label className="group flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-4 transition hover:border-red-400 hover:bg-red-50/30">
+                <label className="group flex min-h-[130px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 transition hover:border-[#153497] hover:bg-blue-50/40">
 
-                  <FileDown
-                    size={29}
-                    className="mb-2 text-slate-400 group-hover:text-red-500"
+                  <Upload
+                    size={28}
+                    className="mb-2 text-slate-400"
                   />
 
-                  <span className="max-w-full truncate text-sm font-medium text-slate-600">
-                    {noteData.pdffile
-                      ? noteData.pdffile.name
-                      : "Choose PDF document"}
+                  <span className="text-sm font-semibold text-slate-700">
+                    Select Multiple Images
                   </span>
 
                   <span className="mt-1 text-xs text-slate-400">
-                    PDF only • Max 20MB
+                    JPG, PNG, WEBP • Max 10MB each
                   </span>
 
                   <input
                     type="file"
                     hidden
-                    accept="application/pdf"
+                    multiple
+                    accept="image/*"
                     onChange={(e) =>
-                      handleFileChange(e, "pdffile")
+                      handleFileChange(e, "images")
                     }
                   />
 
                 </label>
+
+                {noteData.images.length > 0 && (
+
+                  <div className="mt-4">
+
+                    <div className="mb-3 flex items-center justify-between">
+
+                      <p className="text-sm font-semibold text-slate-700">
+                        Selected Images
+                      </p>
+
+                      <span className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                        {noteData.images.length} Images
+                      </span>
+
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5">
+
+                      {noteData.images.map((image, index) => (
+
+                        <div
+                          key={`${image.name}-${index}`}
+                          className="group relative overflow-hidden rounded-xl border"
+                        >
+
+                          <img
+                            src={URL.createObjectURL(image)}
+                            alt={image.name}
+                            className="h-28 w-full object-cover"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNoteData((prev) => ({
+                                ...prev,
+                                images: prev.images.filter(
+                                  (_, i) => i !== index
+                                ),
+                              }))
+                            }
+                            className="absolute right-2 top-2 rounded-full bg-red-600 p-1.5 text-white"
+                          >
+                            <X size={14} />
+                          </button>
+
+                          <p className="truncate px-2 py-1 text-xs text-slate-500">
+                            {image.name}
+                          </p>
+
+                        </div>
+
+                      ))}
+
+                    </div>
+
+                  </div>
+
+                )}
 
               </div>
 
@@ -549,15 +723,12 @@ const Page = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex min-w-[150px] items-center justify-center gap-2 rounded-xl bg-[#153497] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-900/20 transition hover:bg-[#102878] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-w-[150px] items-center justify-center gap-2 rounded-xl bg-[#153497] px-5 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#102878] disabled:opacity-60"
               >
 
                 {loading ? (
                   <>
-                    <Loader2
-                      size={18}
-                      className="animate-spin"
-                    />
+                    <Loader2 size={18} className="animate-spin" />
                     Uploading...
                   </>
                 ) : (
@@ -575,24 +746,24 @@ const Page = () => {
 
         </div>
 
-        {/* =====================================================
-            NOTES TABLE
-        ====================================================== */}
+        {/* NOTES TABLE */}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
 
-          {/* HEADER */}
+          {/* SEARCH HEADER */}
 
-          <div className="flex flex-col gap-4 border-b border-slate-100 p-5 md:flex-row md:items-center md:justify-between md:px-6">
+          <div className="flex flex-col gap-4 border-b p-5 md:flex-row md:items-center md:justify-between md:px-6">
 
             <div>
+
               <h2 className="font-semibold text-slate-900">
                 All Notes
               </h2>
 
               <p className="text-sm text-slate-500">
-                {filteredNotes.length} notes found
+                {pagination.totalNotes} notes found
               </p>
+
             </div>
 
             <div className="relative w-full md:w-80">
@@ -605,43 +776,55 @@ const Page = () => {
               <input
                 type="text"
                 value={search}
-                onChange={(e) =>
-                  setSearch(e.target.value)
-                }
-                placeholder="Search notes..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#153497] focus:bg-white focus:ring-4 focus:ring-blue-100"
+                onChange={(e) => handleSearch(e.target.value)}
+                placeholder="Search notes by title..."
+                className="w-full rounded-xl border bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#153497] focus:bg-white"
               />
+
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => handleSearch("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"
+                >
+                  <X size={16} />
+                </button>
+              )}
 
             </div>
 
           </div>
 
-          {/* DESKTOP */}
+          {/* DESKTOP TABLE */}
 
           <div className="hidden overflow-x-auto lg:block">
 
             <table className="w-full">
 
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50">
+                <tr className="border-b bg-slate-50">
 
-                  <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-4 text-left text-xs font-bold uppercase text-slate-500">
                     Note
                   </th>
 
-                  <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-4 text-left text-xs font-bold uppercase text-slate-500">
                     User
                   </th>
 
-                  <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-4 text-left text-xs font-bold uppercase text-slate-500">
+                    Images
+                  </th>
+
+                  <th className="px-6 py-4 text-left text-xs font-bold uppercase text-slate-500">
                     Views
                   </th>
 
-                  <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-4 text-left text-xs font-bold uppercase text-slate-500">
                     Created
                   </th>
 
-                  <th className="px-6 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-4 text-right text-xs font-bold uppercase text-slate-500">
                     Actions
                   </th>
 
@@ -653,48 +836,43 @@ const Page = () => {
                 {fetching ? (
 
                   <tr>
-                    <td colSpan="5">
+                    <td colSpan="6">
                       <LoadingState />
                     </td>
                   </tr>
 
-                ) : filteredNotes.length === 0 ? (
+                ) : notes.length === 0 ? (
 
                   <tr>
-                    <td colSpan="5">
+                    <td colSpan="6">
                       <EmptyState />
                     </td>
                   </tr>
 
                 ) : (
 
-                  filteredNotes.map((note) => (
+                  notes.map((note) => (
 
                     <tr
                       key={note._id}
                       className="group transition hover:bg-slate-50"
                     >
 
-                      {/* NOTE */}
-
                       <td className="px-6 py-4">
 
-                        <div className="flex min-w-[280px] items-center gap-4">
+                        <div className="flex min-w-[260px] items-center gap-4">
 
-                          <div className="h-16 w-20 flex-shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                          <div className="h-16 w-20 flex-shrink-0 overflow-hidden rounded-xl border bg-slate-100">
 
                             {note.thumbnail ? (
                               <img
                                 src={note.thumbnail}
                                 alt={note.title}
-                                className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                                className="h-full w-full object-cover"
                               />
                             ) : (
                               <div className="flex h-full items-center justify-center">
-                                <ImageIcon
-                                  size={22}
-                                  className="text-slate-400"
-                                />
+                                <ImageIcon className="text-slate-400" />
                               </div>
                             )}
 
@@ -706,10 +884,9 @@ const Page = () => {
                               {note.title}
                             </h3>
 
-                            <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
-                              <FileText size={13} />
-                              PDF Document
-                            </div>
+                            <p className="mt-1 text-xs text-slate-400">
+                              Study Notes
+                            </p>
 
                           </div>
 
@@ -717,17 +894,13 @@ const Page = () => {
 
                       </td>
 
-                      {/* USER */}
-
                       <td className="px-6 py-4">
 
                         <div className="flex items-center gap-2">
 
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-[#153497]">
-                            <User size={15} />
-                          </div>
+                          <User size={16} className="text-slate-400" />
 
-                          <span className="text-sm font-medium text-slate-700">
+                          <span className="text-sm text-slate-700">
                             {note.user?.name || "User"}
                           </span>
 
@@ -735,7 +908,13 @@ const Page = () => {
 
                       </td>
 
-                      {/* VIEWS */}
+                      <td className="px-6 py-4">
+
+                        <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
+                          {note.imgs?.length || 0} Images
+                        </span>
+
+                      </td>
 
                       <td className="px-6 py-4">
 
@@ -746,8 +925,6 @@ const Page = () => {
 
                       </td>
 
-                      {/* DATE */}
-
                       <td className="px-6 py-4">
 
                         <div className="flex items-center gap-2 text-sm text-slate-500">
@@ -757,38 +934,24 @@ const Page = () => {
 
                       </td>
 
-                      {/* ACTIONS */}
-
                       <td className="px-6 py-4">
 
                         <div className="flex justify-end gap-2">
-
-                          <a
-                            href={note.pdflink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="View PDF"
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#153497]"
-                          >
-                            <ExternalLink size={17} />
-                          </a>
 
                           <button
                             type="button"
                             onClick={() => openEdit(note)}
                             title="Edit"
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-[#153497]"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg border text-slate-500 hover:bg-blue-50 hover:text-[#153497]"
                           >
                             <Pencil size={17} />
                           </button>
 
                           <button
                             type="button"
-                            onClick={() =>
-                              setDeleteId(note._id)
-                            }
+                            onClick={() => setDeleteId(note._id)}
                             title="Delete"
-                            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg border text-slate-500 hover:bg-red-50 hover:text-red-600"
                           >
                             <Trash2 size={17} />
                           </button>
@@ -809,7 +972,7 @@ const Page = () => {
 
           </div>
 
-          {/* MOBILE */}
+          {/* MOBILE LIST */}
 
           <div className="divide-y divide-slate-100 lg:hidden">
 
@@ -817,13 +980,13 @@ const Page = () => {
 
               <LoadingState />
 
-            ) : filteredNotes.length === 0 ? (
+            ) : notes.length === 0 ? (
 
               <EmptyState />
 
             ) : (
 
-              filteredNotes.map((note) => (
+              notes.map((note) => (
 
                 <div
                   key={note._id}
@@ -832,7 +995,7 @@ const Page = () => {
 
                   <div className="flex gap-4">
 
-                    <div className="h-20 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                    <div className="h-20 w-24 flex-shrink-0 overflow-hidden rounded-xl border bg-slate-100">
 
                       {note.thumbnail ? (
                         <img
@@ -842,10 +1005,7 @@ const Page = () => {
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center">
-                          <ImageIcon
-                            size={24}
-                            className="text-slate-400"
-                          />
+                          <ImageIcon className="text-slate-400" />
                         </div>
                       )}
 
@@ -865,16 +1025,20 @@ const Page = () => {
                         </span>
 
                         <span className="flex items-center gap-1">
+                          <ImageIcon size={13} />
+                          {note.imgs?.length || 0} Images
+                        </span>
+
+                        <span className="flex items-center gap-1">
                           <Eye size={13} />
                           {note.view || 0}
                         </span>
 
-                        <span className="flex items-center gap-1">
-                          <CalendarDays size={13} />
-                          {formatDate(note.createdAt)}
-                        </span>
-
                       </div>
+
+                      <p className="mt-2 text-xs text-slate-400">
+                        {formatDate(note.createdAt)}
+                      </p>
 
                     </div>
 
@@ -882,30 +1046,19 @@ const Page = () => {
 
                   <div className="mt-4 flex gap-2">
 
-                    <a
-                      href={note.pdflink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-50 px-3 py-2.5 text-sm font-semibold text-[#153497]"
-                    >
-                      <ExternalLink size={16} />
-                      View PDF
-                    </a>
-
                     <button
                       type="button"
                       onClick={() => openEdit(note)}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-blue-50 hover:text-[#153497]"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-50 px-3 py-2.5 text-sm font-semibold text-[#153497]"
                     >
-                      <Pencil size={17} />
+                      <Pencil size={16} />
+                      Edit
                     </button>
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setDeleteId(note._id)
-                      }
-                      className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                      onClick={() => setDeleteId(note._id)}
+                      className="flex h-10 w-10 items-center justify-center rounded-lg border text-red-500 hover:bg-red-50"
                     >
                       <Trash2 size={17} />
                     </button>
@@ -920,15 +1073,111 @@ const Page = () => {
 
           </div>
 
+          {/* PAGINATION */}
+
+          {!fetching && pagination.totalNotes > 0 && (
+
+            <div className="flex flex-col gap-4 border-t border-slate-100 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+
+              <p className="text-sm text-slate-500">
+
+                Showing{" "}
+
+                <span className="font-semibold text-slate-800">
+                  {(page - 1) * limit + 1}
+                </span>
+
+                {" - "}
+
+                <span className="font-semibold text-slate-800">
+                  {Math.min(
+                    page * limit,
+                    pagination.totalNotes
+                  )}
+                </span>
+
+                {" of "}
+
+                <span className="font-semibold text-slate-800">
+                  {pagination.totalNotes}
+                </span>
+
+                {" notes"}
+
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+
+                {/* PREVIOUS */}
+
+                <button
+                  type="button"
+                  disabled={!pagination.hasPrevPage || fetching}
+                  onClick={() => handlePageChange(page - 1)}
+                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft size={16} />
+                  Previous
+                </button>
+
+                {/* PAGE NUMBERS */}
+
+                <div className="flex items-center gap-1">
+
+                  {getPageNumbers().map((p, index, arr) => (
+
+                    <React.Fragment key={p}>
+
+                      {index > 0 && arr[index - 1] !== p - 1 && (
+                        <span className="px-1 text-slate-400">
+                          ...
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handlePageChange(p)}
+                        className={`h-9 min-w-9 rounded-lg px-3 text-sm font-semibold transition ${
+                          page === p
+                            ? "bg-[#153497] text-white"
+                            : "border text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {p}
+                      </button>
+
+                    </React.Fragment>
+
+                  ))}
+
+                </div>
+
+                {/* NEXT */}
+
+                <button
+                  type="button"
+                  disabled={!pagination.hasNextPage || fetching}
+                  onClick={() => handlePageChange(page + 1)}
+                  className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight size={16} />
+                </button>
+
+              </div>
+
+            </div>
+
+          )}
+
         </div>
 
       </div>
 
-      {/* =====================================================
-          EDIT MODAL
-      ====================================================== */}
+      {/* EDIT MODAL */}
 
       {showEditModal && editingNote && (
+
         <EditModal
           note={editingNote}
           users={usersList}
@@ -936,26 +1185,19 @@ const Page = () => {
             setShowEditModal(false);
             setEditingNote(null);
           }}
-          onUpdated={(updatedNote) => {
-            setNotes((prev) =>
-              prev.map((item) =>
-                item._id === updatedNote._id
-                  ? updatedNote
-                  : item
-              )
-            );
-
+          onUpdated={() => {
             setShowEditModal(false);
             setEditingNote(null);
+            fetchNotes(page, search);
           }}
         />
+
       )}
 
-      {/* =====================================================
-          DELETE MODAL
-      ====================================================== */}
+      {/* DELETE MODAL */}
 
       {deleteId && (
+
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
 
           <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
@@ -973,8 +1215,8 @@ const Page = () => {
                 </h3>
 
                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                  This action cannot be undone. The note,
-                  thumbnail and PDF may be permanently deleted.
+                  This action cannot be undone. The note, thumbnail
+                  and all its images may be permanently deleted.
                 </p>
 
               </div>
@@ -985,7 +1227,7 @@ const Page = () => {
                   type="button"
                   disabled={deleting}
                   onClick={() => setDeleteId(null)}
-                  className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="flex-1 rounded-xl border px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
@@ -994,15 +1236,12 @@ const Page = () => {
                   type="button"
                   disabled={deleting}
                   onClick={handleDelete}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
                 >
 
                   {deleting ? (
                     <>
-                      <Loader2
-                        size={17}
-                        className="animate-spin"
-                      />
+                      <Loader2 size={17} className="animate-spin" />
                       Deleting...
                     </>
                   ) : (
@@ -1021,15 +1260,17 @@ const Page = () => {
           </div>
 
         </div>
+
       )}
 
     </div>
   );
 };
 
-// =========================================================
+
+// ==========================================
 // STAT CARD
-// =========================================================
+// ==========================================
 
 const StatCard = ({ icon, title, value }) => {
   return (
@@ -1038,6 +1279,7 @@ const StatCard = ({ icon, title, value }) => {
       <div className="flex items-center justify-between">
 
         <div>
+
           <p className="text-sm font-medium text-slate-500">
             {title}
           </p>
@@ -1045,6 +1287,7 @@ const StatCard = ({ icon, title, value }) => {
           <p className="mt-1 text-2xl font-bold text-slate-900">
             {value}
           </p>
+
         </div>
 
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#153497]">
@@ -1057,26 +1300,26 @@ const StatCard = ({ icon, title, value }) => {
   );
 };
 
-// =========================================================
+
+// ==========================================
 // LOADING
-// =========================================================
+// ==========================================
 
 const LoadingState = () => {
   return (
     <div className="flex min-h-[220px] items-center justify-center">
-
       <Loader2
         size={30}
         className="animate-spin text-[#153497]"
       />
-
     </div>
   );
 };
 
-// =========================================================
+
+// ==========================================
 // EMPTY
-// =========================================================
+// ==========================================
 
 const EmptyState = () => {
   return (
@@ -1098,37 +1341,36 @@ const EmptyState = () => {
   );
 };
 
-// =========================================================
-// EDIT MODAL
-// =========================================================
 
-const EditModal = ({
-  note,
-  users,
-  onClose,
-  onUpdated,
-}) => {
+// ==========================================
+// EDIT MODAL
+// ==========================================
+
+const EditModal = ({ note, users, onClose, onUpdated }) => {
+
   const [form, setForm] = useState({
     title: note.title || "",
     user: note.user?._id || "",
     newThumbnail: null,
-    newPdf: null,
+    newImages: [],
+    deleteImages: [],
   });
 
   const [saving, setSaving] = useState(false);
 
-  // =========================================================
-  // FILE
-  // =========================================================
+  // FILE HANDLER
 
   const handleFile = (e, type) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
 
-    if (!file) return;
+    if (!files.length) return;
 
     if (type === "newThumbnail") {
+
+      const file = files[0];
+
       if (!file.type.startsWith("image/")) {
-        toast.error("Please select a valid image");
+        toast.error("Please select a valid thumbnail");
         return;
       }
 
@@ -1136,40 +1378,61 @@ const EditModal = ({
         toast.error("Thumbnail must be less than 5MB");
         return;
       }
+
+      setForm((prev) => ({
+        ...prev,
+        newThumbnail: file,
+      }));
+
+      e.target.value = "";
+      return;
     }
 
-    if (type === "newPdf") {
-      if (file.type !== "application/pdf") {
-        toast.error("Only PDF files are allowed");
-        return;
-      }
+    const validImages = files.filter(
+      (file) =>
+        file.type.startsWith("image/") &&
+        file.size <= 10 * 1024 * 1024
+    );
 
-      if (file.size > 20 * 1024 * 1024) {
-        toast.error("PDF must be less than 20MB");
-        return;
-      }
+    if (validImages.length !== files.length) {
+      toast.error("Some images are invalid or exceed 10MB");
     }
 
     setForm((prev) => ({
       ...prev,
-      [type]: file,
+      newImages: [...prev.newImages, ...validImages],
+    }));
+
+    e.target.value = "";
+  };
+
+  // REMOVE EXISTING IMAGE
+
+  const removeOldImage = (image) => {
+    setForm((prev) => ({
+      ...prev,
+      deleteImages: [...prev.deleteImages, image],
     }));
   };
 
-  // =========================================================
-  // UPDATE
-  // =========================================================
+  // REMOVE NEW IMAGE
+
+  const removeNewImage = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      newImages: prev.newImages.filter(
+        (_, i) => i !== index
+      ),
+    }));
+  };
+
+  // UPDATE NOTE
 
   const handleUpdate = async (e) => {
     e.preventDefault();
 
-    if (!form.title.trim()) {
-      toast.error("Title is required");
-      return;
-    }
-
-    if (!form.user) {
-      toast.error("User is required");
+    if (!form.title.trim() || !form.user) {
+      toast.error("Title and user are required");
       return;
     }
 
@@ -1182,18 +1445,17 @@ const EditModal = ({
       formData.append("user", form.user);
 
       if (form.newThumbnail) {
-        formData.append(
-          "thumbnail",
-          form.newThumbnail
-        );
+        formData.append("thumbnail", form.newThumbnail);
       }
 
-      if (form.newPdf) {
-        formData.append(
-          "pdffile",
-          form.newPdf
-        );
-      }
+      form.newImages.forEach((image) => {
+        formData.append("images", image);
+      });
+
+      formData.append(
+        "deleteimage",
+        JSON.stringify(form.deleteImages)
+      );
 
       const response = await axios.put(
         `${AdminUrl}/notes/update/${note._id}`,
@@ -1201,34 +1463,44 @@ const EditModal = ({
       );
 
       if (response.data?.success) {
+
         toast.success(
-          response.data.message ||
-            "Note updated successfully"
+          response.data.message || "Note updated successfully"
         );
 
         onUpdated(response.data.note);
+
       } else {
+
         toast.error(
-          response.data?.message ||
-            "Failed to update note"
+          response.data?.message || "Failed to update note"
         );
+
       }
+
     } catch (error) {
+
       console.error(error);
 
       toast.error(
         error?.response?.data?.message ||
           "Error updating note"
       );
+
     } finally {
       setSaving(false);
     }
   };
 
+  const remainingImages = (note.imgs || []).filter(
+    (image) => !form.deleteImages.includes(image)
+  );
+
   return (
+
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
 
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
 
         {/* HEADER */}
 
@@ -1241,13 +1513,15 @@ const EditModal = ({
             </div>
 
             <div>
+
               <h2 className="font-semibold text-slate-900">
                 Edit Note
               </h2>
 
               <p className="text-xs text-slate-500">
-                Update note information
+                Manage note information and images
               </p>
+
             </div>
 
           </div>
@@ -1255,7 +1529,8 @@ const EditModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            disabled={saving}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
           >
             <X size={20} />
           </button>
@@ -1286,7 +1561,7 @@ const EditModal = ({
                   title: e.target.value,
                 }))
               }
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#153497] focus:bg-white focus:ring-4 focus:ring-blue-100"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#153497] focus:bg-white"
             />
 
           </div>
@@ -1307,7 +1582,7 @@ const EditModal = ({
                   user: e.target.value,
                 }))
               }
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#153497] focus:bg-white focus:ring-4 focus:ring-blue-100"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-[#153497]"
             >
 
               <option value="" disabled>
@@ -1315,10 +1590,7 @@ const EditModal = ({
               </option>
 
               {users.map((item) => (
-                <option
-                  key={item._id}
-                  value={item._id}
-                >
+                <option key={item._id} value={item._id}>
                   {item.name}
                 </option>
               ))}
@@ -1327,124 +1599,209 @@ const EditModal = ({
 
           </div>
 
-          {/* CURRENT FILES */}
+          {/* CURRENT THUMBNAIL */}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
 
-            {/* CURRENT THUMB */}
+            <label className="mb-2 block text-sm font-semibold text-slate-700">
+              Current Thumbnail
+            </label>
 
-            <div className="rounded-xl border border-slate-200 p-3">
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-3">
 
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Current Thumbnail
-              </p>
+              {form.newThumbnail ? (
 
-              <div className="h-32 overflow-hidden rounded-lg bg-slate-100">
+                <img
+                  src={URL.createObjectURL(form.newThumbnail)}
+                  alt="New thumbnail"
+                  className="h-28 w-40 rounded-lg object-cover"
+                />
 
-                {note.thumbnail ? (
-                  <img
-                    src={note.thumbnail}
-                    alt={note.title}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full items-center justify-center">
-                    <ImageIcon className="text-slate-400" />
-                  </div>
-                )}
+              ) : note.thumbnail ? (
 
-              </div>
+                <img
+                  src={note.thumbnail}
+                  alt={note.title}
+                  className="h-28 w-40 rounded-lg object-cover"
+                />
 
-            </div>
+              ) : (
 
-            {/* PDF */}
+                <div className="flex h-28 w-40 items-center justify-center rounded-lg bg-slate-100">
+                  <ImageIcon className="text-slate-400" />
+                </div>
 
-            <div className="rounded-xl border border-slate-200 p-3">
+              )}
 
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Current PDF
-              </p>
+              <label className="cursor-pointer rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
 
-              <a
-                href={note.pdflink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-32 flex-col items-center justify-center rounded-lg bg-red-50 text-red-500 transition hover:bg-red-100"
-              >
-                <FileText size={32} />
+                Replace Thumbnail
 
-                <span className="mt-2 text-sm font-semibold">
-                  Open PDF
-                </span>
-              </a>
+                <input
+                  type="file"
+                  hidden
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleFile(e, "newThumbnail")
+                  }
+                />
+
+              </label>
 
             </div>
 
           </div>
 
-          {/* NEW FILES */}
+          {/* EXISTING IMAGES */}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
 
-            {/* NEW THUMB */}
+            <div className="mb-3 flex items-center justify-between">
 
-            <label className="cursor-pointer rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 text-center transition hover:border-[#153497]">
+              <label className="text-sm font-semibold text-slate-700">
+                Existing Note Images
+              </label>
 
-              <ImageIcon
-                size={25}
-                className="mx-auto mb-2 text-slate-400"
+              <span className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+                {remainingImages.length} Images
+              </span>
+
+            </div>
+
+            {remainingImages.length > 0 ? (
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+
+                {remainingImages.map((image) => (
+
+                  <div
+                    key={image}
+                    className="group relative overflow-hidden rounded-xl border"
+                  >
+
+                    <img
+                      src={image}
+                      alt="Note"
+                      className="h-32 w-full object-cover"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => removeOldImage(image)}
+                      className="absolute right-2 top-2 rounded-full bg-red-600 p-1.5 text-white shadow"
+                      title="Remove image"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+            ) : (
+
+              <div className="rounded-xl border border-dashed p-8 text-center">
+
+                <ImageIcon
+                  size={28}
+                  className="mx-auto text-slate-400"
+                />
+
+                <p className="mt-2 text-sm text-slate-500">
+                  No existing images
+                </p>
+
+              </div>
+
+            )}
+
+            {form.deleteImages.length > 0 && (
+              <p className="mt-2 text-xs text-red-600">
+                {form.deleteImages.length} image(s) will be deleted after saving.
+              </p>
+            )}
+
+          </div>
+
+          {/* ADD NEW IMAGES */}
+
+          <div>
+
+            <label className="mb-2 block text-sm font-semibold text-slate-700">
+              Add More Images
+            </label>
+
+            <label className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 transition hover:border-[#153497] hover:bg-blue-50/40">
+
+              <Upload
+                size={27}
+                className="mb-2 text-slate-400"
               />
 
-              <p className="text-sm font-semibold text-slate-700">
-                Replace Thumbnail
-              </p>
+              <span className="text-sm font-semibold text-slate-700">
+                Select Multiple Images
+              </span>
 
-              <p className="mt-1 truncate text-xs text-slate-400">
-                {form.newThumbnail
-                  ? form.newThumbnail.name
-                  : "Optional"}
-              </p>
+              <span className="mt-1 text-xs text-slate-400">
+                JPG, PNG, WEBP • Max 10MB each
+              </span>
 
               <input
                 type="file"
                 hidden
+                multiple
                 accept="image/*"
-                onChange={(e) =>
-                  handleFile(e, "newThumbnail")
-                }
+                onChange={(e) => handleFile(e, "newImages")}
               />
 
             </label>
 
-            {/* NEW PDF */}
+            {form.newImages.length > 0 && (
 
-            <label className="cursor-pointer rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 text-center transition hover:border-red-400">
+              <div className="mt-4">
 
-              <FileDown
-                size={25}
-                className="mx-auto mb-2 text-slate-400"
-              />
+                <p className="mb-3 text-sm font-semibold text-slate-700">
+                  New Images ({form.newImages.length})
+                </p>
 
-              <p className="text-sm font-semibold text-slate-700">
-                Replace PDF
-              </p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
 
-              <p className="mt-1 truncate text-xs text-slate-400">
-                {form.newPdf
-                  ? form.newPdf.name
-                  : "Optional"}
-              </p>
+                  {form.newImages.map((image, index) => (
 
-              <input
-                type="file"
-                hidden
-                accept="application/pdf"
-                onChange={(e) =>
-                  handleFile(e, "newPdf")
-                }
-              />
+                    <div
+                      key={`${image.name}-${index}`}
+                      className="relative overflow-hidden rounded-xl border"
+                    >
 
-            </label>
+                      <img
+                        src={URL.createObjectURL(image)}
+                        alt={image.name}
+                        className="h-32 w-full object-cover"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => removeNewImage(index)}
+                        className="absolute right-2 top-2 rounded-full bg-red-600 p-1.5 text-white"
+                      >
+                        <X size={15} />
+                      </button>
+
+                      <p className="truncate px-2 py-1 text-xs text-slate-500">
+                        {image.name}
+                      </p>
+
+                    </div>
+
+                  ))}
+
+                </div>
+
+              </div>
+
+            )}
 
           </div>
 
@@ -1469,10 +1826,7 @@ const EditModal = ({
 
               {saving ? (
                 <>
-                  <Loader2
-                    size={17}
-                    className="animate-spin"
-                  />
+                  <Loader2 size={17} className="animate-spin" />
                   Saving...
                 </>
               ) : (
@@ -1491,6 +1845,7 @@ const EditModal = ({
       </div>
 
     </div>
+
   );
 };
 

@@ -19,7 +19,7 @@ export default function Home() {
 <TopPaper />
 <ExamSection />
 <TopArticles />
-{/* <TopNotes /> */}
+<TopNotes />
 
 {/* <Job /> */}
 {/* <div className="h-screen">

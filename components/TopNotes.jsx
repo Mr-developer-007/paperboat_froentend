@@ -34,7 +34,7 @@ const TopNotes = () => {
 
   const fetchTopPaper = async () => {
     try {
-      const response = await axios.get(`${base_url}/get/notes`);
+      const response = await axios.get(`${base_url}/get/topnotes`);
 
       setNotes(response.data.notes || response.data || []);
     } catch (error) {

@@ -18,6 +18,7 @@ import {
   User,
   Book,
 } from "lucide-react";
+import Link from "next/link";
 
 const Page = () => {
   const { slug } = useParams();
@@ -198,9 +199,9 @@ const Page = () => {
                     Written by
                   </p>
 
-                  <p className="text-sm font-semibold text-white">
+                  <Link href={`/writer/${article.editor.username}`} className="text-sm font-semibold text-white">
                     {article.editor?.name || "Admin"}
-                  </p>
+                  </Link>
                 </div>
               </div>
 

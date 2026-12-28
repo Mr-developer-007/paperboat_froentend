@@ -5,7 +5,7 @@ import React from 'react'
 const NotesCard = ({notes}) => {
  const router = useRouter();
     const openNote = (note) => {
-    router.push(`/pdf/${note._id}`);
+    router.push(`/notes/${note._id}`);
   };
   return (
    <div className="bg-white rounded-2xl overflow-hidden border border-gray-200 shadow-sm hover:shadow-xl transition-all duration-300">
@@ -39,11 +39,7 @@ const NotesCard = ({notes}) => {
 
                     {/* PDF Badge */}
 
-                    <div className="absolute top-3 left-3 bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold shadow">
-
-                      PDF
-
-                    </div>
+                  
 
                   </div>
 

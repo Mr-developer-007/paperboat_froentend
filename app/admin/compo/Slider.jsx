@@ -47,14 +47,14 @@ const route = useRouter()
   const mainLinks = [
     {
       name: "Dashboard",
-      link: "dashboard",
+      link: "",
       icon: Home
     },
-    {
-      name: "Analytics",
-      link: "analytics",
-      icon: BarChart
-    },
+    // {
+    //   name: "Analytics",
+    //   link: "analytics",
+    //   icon: BarChart
+    // },
     {
       name: "Category",
       link: "category",
@@ -94,24 +94,24 @@ const route = useRouter()
 
   ];
 
-  const bottomLinks = [
-    {
-      name: "Settings",
-      link: "settings",
-      icon: Settings,
-      subItems: [
-        { name: "General", link: "settings/general" },
-        { name: "Security", link: "settings/security" },
-        { name: "Notifications", link: "settings/notifications" },
-        { name: "Billing", link: "settings/billing" }
-      ]
-    },
-    {
-      name: "Help",
-      link: "help",
-      icon: HelpCircle
-    }
-  ];
+  // const bottomLinks = [
+  //   {
+  //     name: "Settings",
+  //     link: "settings",
+  //     icon: Settings,
+  //     subItems: [
+  //       { name: "General", link: "settings/general" },
+  //       { name: "Security", link: "settings/security" },
+  //       { name: "Notifications", link: "settings/notifications" },
+  //       { name: "Billing", link: "settings/billing" }
+  //     ]
+  //   },
+  //   {
+  //     name: "Help",
+  //     link: "help",
+  //     icon: HelpCircle
+  //   }
+  // ];
 
 
 const handelLogout = async()=>{
@@ -239,7 +239,7 @@ route.push("/login/admin")
         {isOpen && <div className="my-4 border-t border-gray-700"></div>}
 
         {/* Bottom Links */}
-        <div className='space-y-1'>
+        {/* <div className='space-y-1'>
           {bottomLinks.map((item, index) => {
             const Icon = item.icon;
             const hasSubItems = item.subItems && item.subItems.length > 0;
@@ -272,7 +272,7 @@ route.push("/login/admin")
                   )}
                 </div>
 
-                {/* Submenu Items for bottom links */}
+                
                 {isOpen && hasSubItems && isExpanded && (
                   <div className="ml-8 mt-1 space-y-1">
                     {item.subItems?.map((subItem, subIndex) => (
@@ -290,7 +290,7 @@ route.push("/login/admin")
               </div>
             );
           })}
-        </div>
+        </div> */}
       </div>
 
       {/* User Profile Section */}
