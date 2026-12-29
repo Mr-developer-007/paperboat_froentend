@@ -107,9 +107,9 @@ try {
         <NavItem  link={"/editor/article"} isOpen={isOpen} icon={Newspaper} label="Articles" color="text-purple-400"  />
                
                
-                <NavItem  link={"/"} isOpen={isOpen} icon={MessageSquare} label="Messages" color="text-emerald-400" badge="3" />
+                {/* <NavItem  link={"/"} isOpen={isOpen} icon={MessageSquare} label="Messages" color="text-emerald-400" badge="3" /> */}
 
-        <NavItem  link={"/"} isOpen={isOpen} icon={Bell} label="Notifications" color="text-orange-400" />
+        {/* <NavItem  link={"/"} isOpen={isOpen} icon={Bell} label="Notifications" color="text-orange-400" /> */}
       </div>
 
       {/* Settings & Bottom */}

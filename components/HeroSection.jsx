@@ -43,7 +43,7 @@ const banners2=[
       >
 {
   banners.map((item,index)=>  <SwiperSlide key={index}>
-    <img src={`/Banners/${item}`} alt="" className='h-[40rem] w-full bg-contain' />
+    <img src={`/Banners/${item}`} alt="" className=' w-full bg-contain' />
     </SwiperSlide>)
 }
 
@@ -71,7 +71,7 @@ const banners2=[
       >
 {
   banners2.map((item,index)=>  <SwiperSlide key={index}>
-    <img src={`/Banners/${item}`} alt="" className='h-[40rem] w-full bg-contain' />
+    <img src={`/Banners/${item}`} alt="" className=' w-full bg-contain' />
     </SwiperSlide>)
 }
 
