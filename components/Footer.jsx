@@ -65,9 +65,9 @@ const Footer = () => {
               <li>
                 <Link href="/faq" className="text-sm hover:text-blue-400 transition-colors">FAQs</Link>
               </li>
-              <li>
+              {/* <li>
                 <Link href="/blog" className="text-sm hover:text-blue-400 transition-colors">Study Blog</Link>
-              </li>
+              </li> */}
               <li>
                 <Link href="/contact" className="text-sm hover:text-blue-400 transition-colors">Contact Support</Link>
               </li>
@@ -80,16 +80,16 @@ const Footer = () => {
             <ul className="space-y-4">
               <li className="flex items-start gap-3 text-sm">
                 <MapPin size={18} className="text-blue-500 flex-shrink-0 mt-0.5" />
-                <span>123 Education Hub, Knowledge Park,<br />New Delhi, 110001</span>
+                <span>Phase 3 A, Sector 53, Sahibzada Ajit Singh Nagar,<br />  Chandigarh, 160059</span>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Phone size={18} className="text-blue-500 flex-shrink-0" />
-                <span>+91 98765 43210</span>
+                <span>+91 85447 10138</span>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Mail size={18} className="text-blue-500 flex-shrink-0" />
-                <a href="mailto:support@paperboat.com" className="hover:text-blue-400 transition-colors">
-                  support@paperboat.com
+                <a href="mailto:vivek.pundir.dev@gmail.com" className="hover:text-blue-400 transition-colors">
+                  vivek.pundir.dev@gmail.com
                 </a>
               </li>
             </ul>

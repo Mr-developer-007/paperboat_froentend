@@ -9,6 +9,9 @@ import {
   Clock,
   BookOpen
 } from 'lucide-react';
+import axios from 'axios';
+import { base_url } from '@/components/utils';
+import { toast } from 'react-toastify';
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({
@@ -25,17 +28,32 @@ export default function ContactPage() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      alert("Message sent successfully! Our team will get back to you soon.");
-      setIsSubmitting(false);
+    try {   
+    const response = await axios.post(`${base_url}/get/message/sent`,formData)
+    const data = await response.data;
+    if(data.success){
+      toast.success(data.message)
       setFormData({ name: '', email: '', subject: 'General Inquiry', message: '' });
-    }, 1500);
+
+    }
+    else{
+       toast.error(data.message)
+    }
+  
+} catch (error) {
+   toast.error(error?.response?.data?.message)
+}
+finally{
+ setIsSubmitting(false);
+}
+
+ 
   };
+
+    //
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans pb-20">
@@ -77,8 +95,8 @@ export default function ContactPage() {
                 <div>
                   <h4 className="font-semibold text-slate-900">Email Us</h4>
                   <p className="text-slate-600 text-sm mb-1">For general queries & support:</p>
-                  <a href="mailto:support@paperboat.com" className="text-blue-600 font-medium hover:underline">
-                    support@paperboat.com
+                  <a href="mailto:vivek.pundir.dev@gmail.com" className="text-blue-600 font-medium hover:underline">
+                    vivek.pundir.dev@gmail.com
                   </a>
                 </div>
               </div>
