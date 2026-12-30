@@ -30,6 +30,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { AdminUrl } from './admin-utils';
+import { ContactRound } from 'lucide-react';
 
 const Slider = () => {
   const [isOpen, setIsOpen] = useState(true);
@@ -89,6 +90,11 @@ const route = useRouter()
       name:"Notes",
       link:"notes",
       icon : Notebook,
+    },
+     {
+      name:"Contacts",
+      link:"contacts",
+      icon : ContactRound,
     }
 
 
