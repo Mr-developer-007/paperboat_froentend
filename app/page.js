@@ -1,6 +1,7 @@
 import ExamSection from "@/components/ExamSection";
 import HeroSection from "@/components/HeroSection";
 import Job from "@/components/Job";
+import QuestionAndCompo from "@/components/QuestionAndCompo";
 import StateCompo from "@/components/StateCompo";
 import TopArticles from "@/components/TopArticles";
 import TopNotes from "@/components/TopNotes";
@@ -19,6 +20,7 @@ export default function Home() {
 <TopPaper />
 <ExamSection />
 <TopArticles />
+<QuestionAndCompo />
 <TopNotes />
 
 {/* <Job /> */}

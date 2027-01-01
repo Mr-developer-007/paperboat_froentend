@@ -18,6 +18,7 @@ import {
   Bell,
   ChevronRight,
 } from "lucide-react";
+import GenrateQnaButton from "@/components/GenrateQnaButton";
 
 const Page = () => {
   const stats = [
@@ -133,6 +134,7 @@ const Page = () => {
                 <Plus size={17} />
                 Create New Note
               </Link>
+              <GenrateQnaButton />
             </div>
           </div>
 
